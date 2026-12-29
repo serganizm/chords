@@ -45,7 +45,22 @@ function normalize(value){return value.toLowerCase().replace(/ё/g,'е')}
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function plural(n,a,b,c){const n10=n%10,n100=n%100;return n10===1&&n100!==11?a:n10>=2&&n10<=4&&(n100<12||n100>14)?b:c}
 function groups(){const map=new Map();for(const song of state.songs){if(!map.has(song.artist))map.set(song.artist,[]);map.get(song.artist).push(song)}return[...map].sort((a,b)=>a[0].localeCompare(b[0],'ru'))}
-function setHeader(title,back=false){$('pageTitle').textContent=title;$('backBtn').classList.toggle('hidden',!back)}
+const topbar = document.querySelector('.topbar');
+let lastSongY = 0;
+window.addEventListener('scroll', () => {
+  if ($('songView').classList.contains('hidden')) return;
+  const maxY = document.documentElement.scrollHeight - window.innerHeight;
+  const y = Math.max(0, Math.min(window.scrollY, maxY));
+  if (y === lastSongY) return;
+  topbar.classList.toggle('song-bar-hidden', y > lastSongY && y >= topbar.offsetHeight);
+  lastSongY = y;
+}, { passive: true });
+topbar.addEventListener('focusin', () => topbar.classList.remove('song-bar-hidden'));
+
+function setHeader(title,back=false){
+  lastSongY = 0;
+  topbar.classList.remove('song-bar-hidden');
+  $('pageTitle').textContent=title;$('backBtn').classList.toggle('hidden',!back)}
 function row(icon,title,meta,onClick){const button=document.createElement('button');button.className='artist-row';button.innerHTML=`<span class="row-icon">${icon}</span><span class="row-copy"><span class="row-title">${escapeHtml(title)}</span><span class="row-meta">${escapeHtml(meta)}</span></span><span class="chevron">›</span>`;button.onclick=onClick;return button}
 function setScrollDock(show){const dock=$('scrollDock');if(dock)dock.classList.toggle('hidden',!show)}
 function syncVisualViewport(){const vv=window.visualViewport;const height=Math.max(1,Math.round(vv?.height||window.innerHeight||document.documentElement.clientHeight||0));const top=Math.max(0,Math.round(vv?.offsetTop||0));const bottom=Math.max(0,Math.round((window.innerHeight||height)-(top+height)));document.documentElement.style.setProperty('--vv-height',height+'px');document.documentElement.style.setProperty('--vv-top',top+'px');document.documentElement.style.setProperty('--vv-bottom',bottom+'px');document.documentElement.classList.toggle('editor-compact',height<640)}

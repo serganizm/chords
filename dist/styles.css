@@ -44,8 +44,14 @@ html.editor-compact .editor-help{display:none}
 .song-chord{border:0;border-radius:5px;padding:0;margin:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;line-height:inherit;cursor:pointer}.song-chord:hover,.song-chord:focus-visible{background:var(--primary-soft);outline:2px solid var(--primary);outline-offset:1px}.chord-dialog-close:focus-visible,.chord-arrow:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 @media(max-width:600px){.chord-dialog{align-items:flex-end;padding:8px}.chord-dialog-panel{padding:18px;border-radius:22px}}
 
-/* Let both header rows scroll with the open song. */
-body:has(#songView:not(.hidden)) :is(.topbar, .status-band) {
+body:has(#songView:not(.hidden)) .status-band {
   position: relative;
   top: auto;
+}
+.topbar.song-bar-hidden {
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topbar { transition: transform 160ms ease-out; }
 }
