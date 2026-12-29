@@ -55,3 +55,17 @@ body:has(#songView:not(.hidden)) .status-band {
 @media (prefers-reduced-motion: no-preference) {
   .topbar { transition: transform 160ms ease-out; }
 }
+
+/* Paint behind the gesture indicator when Android permits edge-to-edge rendering. */
+html { background-color: var(--bg); }
+@media (display-mode: standalone) {
+  body::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: env(safe-area-inset-bottom, 0px);
+    background: var(--bg);
+    pointer-events: none;
+    z-index: 100;
+  }
+}
