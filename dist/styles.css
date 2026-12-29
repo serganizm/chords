@@ -43,3 +43,9 @@ html.editor-compact .editor-help{display:none}
 .chord-instruction,.chord-dialog-message{font-size:13px;color:var(--muted);line-height:1.45;margin:13px 0 14px}.chord-dialog-message{min-height:64px;display:flex;align-items:center}.chord-pager{display:grid;grid-template-columns:58px 1fr 58px;align-items:center;gap:10px}.chord-arrow{width:58px;height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);color:var(--text);font-size:27px;font-weight:600;cursor:pointer}.chord-arrow:hover{background:var(--accent);color:#fff}.chord-pager-center{text-align:center}.chord-pager-center b{display:block;font-size:17px}.chord-pager-center span{display:block;color:var(--muted);font-size:12px;margin-top:3px}.chord-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:5px 9px;color:var(--muted);font-size:11px;margin:13px 0 0}
 .song-chord{border:0;border-radius:5px;padding:0;margin:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;line-height:inherit;cursor:pointer}.song-chord:hover,.song-chord:focus-visible{background:var(--primary-soft);outline:2px solid var(--primary);outline-offset:1px}.chord-dialog-close:focus-visible,.chord-arrow:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 @media(max-width:600px){.chord-dialog{align-items:flex-end;padding:8px}.chord-dialog-panel{padding:18px;border-radius:22px}}
+
+/* Let both header rows scroll with the open song. */
+body:has(#songView:not(.hidden)) :is(.topbar, .status-band) {
+  position: relative;
+  top: auto;
+}
