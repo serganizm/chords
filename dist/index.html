@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png?v=25" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=25">
-  <link rel="stylesheet" href="styles.css?v=55">
+  <link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body>
   <header class="topbar">
@@ -34,6 +34,10 @@
 
   <div id="statusBand" class="status-band">
     <div id="offlineStatus" class="status">Загрузка библиотеки…</div>
+    <div class="song-heading">
+      <p id="songArtist" class="eyebrow"></p>
+      <h1 id="songTitle"></h1>
+    </div>
     <button id="menuBtn" class="more-btn" type="button" aria-label="Меню" title="Меню" aria-haspopup="true" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
     <div id="appMenu" class="app-menu hidden" role="menu">
       <button id="updateBtn" class="menu-item" type="button" aria-label="Сбросить локальные изменения и загрузить библиотеку" title="Сбросить локальные изменения и загрузить библиотеку"><span class="menu-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v14"/><path d="M6 12l6 6 6-6"/></svg></span><span>Загрузить</span></button>
@@ -55,10 +59,6 @@
     </section>
 
     <section id="songView" class="song-view hidden">
-      <div class="song-heading">
-        <div><p id="songArtist" class="eyebrow"></p><h1 id="songTitle"></h1></div>
-        <button id="favoriteBtn" class="favorite" aria-label="Добавить в избранное">☆</button>
-      </div>
       <div class="controls" aria-label="Настройки песни">
         <button id="publishSongBtn" class="control-group publish-song-btn hidden" type="button"><span id="publishLabel">На сайте</span><span class="control-chip"><span id="publishDot" class="sync-dot" aria-hidden="true"></span></span></button>
         <button id="editSongBtn" class="control-group edit-song-btn" type="button"><span>Редактировать</span><span class="control-chip" aria-hidden="true">✎</span></button>
@@ -155,6 +155,6 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=55"></script>
+  <script src="app.js?v=56"></script>
 </body>
 </html>
