@@ -270,7 +270,7 @@ function stopScroll(){state.scrolling=false;cancelAnimationFrame(state.scrollFra
 function tick(time){if(!state.scrolling)return;if(state.lastTime){const speed=Number($('speedRange').value);state.scrollCarry+=(time-state.lastTime)*speed/220;const pixels=Math.floor(state.scrollCarry);if(pixels){window.scrollBy(0,pixels);state.scrollCarry-=pixels}}state.lastTime=time;if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-2){stopScroll();return}state.scrollFrame=requestAnimationFrame(tick)}
 function toggleScroll(){if(state.scrolling)stopScroll();else{state.scrolling=true;updateScrollToggle();state.lastTime=0;state.scrollCarry=0;state.scrollFrame=requestAnimationFrame(tick)}}
 function applySettings(){const theme=settings.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=theme;
-  $('themeValue').textContent=theme==='dark'?'Тём.':'Све.';
+  $('themeValue').textContent=theme==='dark'?'Тем.':'Свет.';
   $('themeBtn').setAttribute('aria-label',theme==='dark'?'Тема тёмная. Включить светлую':'Тема светлая. Включить тёмную');
   document.querySelector('meta[name="theme-color"]').content =
     getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
@@ -328,7 +328,7 @@ $('appMenu').addEventListener('click',event=>{
      event.clientY<box.top||event.clientY>=box.bottom)closeAppMenu();
 });
 function applyAccent(id){if(id==='olive')id='green';const accent=ACCENTS.find(item=>item.id===id)||ACCENTS[0];settings.accent=accent.id;document.documentElement.style.setProperty('--accent',accent.color);for(const btn of $('accentMenu').children){const on=btn.dataset.accent===accent.id;btn.classList.toggle('selected',on);btn.setAttribute('aria-checked',String(on))}}
-function updateWakeButton(){const active=!!settings.keepAwake;$('wakeValue').textContent=active?'Вкл':'Выкл';$('wakeBtn').title=active?'Разрешить выключение экрана':'Не выключать экран';$('wakeBtn').setAttribute('aria-label',$('wakeBtn').title)}
+function updateWakeButton(){const active=!!settings.keepAwake;$('wakeValue').textContent=active?'Вкл.':'Выкл.';$('wakeBtn').title=active?'Разрешить выключение экрана':'Не выключать экран';$('wakeBtn').setAttribute('aria-label',$('wakeBtn').title)}
 function tokenPayload(token){try{const part=String(token||'').split('.')[1];if(!part)return{};const padded=part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=');const json=decodeURIComponent([...atob(padded)].map(c=>'%'+(c.charCodeAt(0).toString(16)).padStart(2,'0')).join(''));return JSON.parse(json)}catch{return{}}}
 function tokenUsable(token){const exp=Number(tokenPayload(token).exp||0);return exp*1000>Date.now()+60000}
 function applyAuthProfile(){if(!auth.token){auth.name='';auth.picture='';return}const payload=tokenPayload(auth.token);auth.email=auth.email||payload.email||'';auth.name=payload.name||'';auth.picture=payload.picture||''}
