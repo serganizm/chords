@@ -275,27 +275,39 @@ function renderAccentMenu(){$('accentMenu').innerHTML=ACCENTS.map(a=>`<button ty
 function closeAccentMenu(){$('accentMenu').classList.add('hidden');$('accentBtn').classList.remove('on');$('accentBtn').setAttribute('aria-expanded','false')}
 function toggleAccentMenu(){const hidden=$('accentMenu').classList.toggle('hidden');$('accentBtn').classList.toggle('on',!hidden);$('accentBtn').setAttribute('aria-expanded',String(!hidden))}
 function closeAppMenu(){
-  const drawer=$('appMenu');
-  if(drawer.open)drawer.close();
+  const menu=$('appMenu');
+  if(menu.open)menu.close();
   $('menuBtn').classList.remove('open');
   $('menuBtn').setAttribute('aria-expanded','false');
   closeAccentMenu();
 }
+function positionAppMenu(){
+  const menu=$('appMenu');
+  if(!menu.open)return;
+  const button=$('menuBtn').getBoundingClientRect();
+  const right=Math.max(12,document.documentElement.clientWidth-button.right);
+  menu.style.setProperty('--menu-right',Math.min(right,window.innerWidth-menu.offsetWidth-12)+'px');
+  menu.style.setProperty('--menu-top',Math.max(8,Math.min(button.bottom+4,window.innerHeight-100))+'px');
+}
+window.addEventListener('resize',positionAppMenu);
 function toggleAppMenu(){
-  const drawer=$('appMenu');
-  if(drawer.open)return closeAppMenu();
-  drawer.showModal();
-  drawer.scrollTop=0;
+  const menu=$('appMenu');
+  if(menu.open)return closeAppMenu();
+  menu.showModal();
+  positionAppMenu();
+  menu.scrollTop=0;
   $('menuBtn').classList.add('open');
   $('menuBtn').setAttribute('aria-expanded','true');
 }
-$('closeMenu').onclick=closeAppMenu;
 $('appMenu').addEventListener('cancel',event=>{
   event.preventDefault();
   closeAppMenu();
 });
 $('appMenu').addEventListener('click',event=>{
-  if(event.target===$('appMenu') && event.clientX >= $('appMenu').getBoundingClientRect().right)closeAppMenu();
+  if(event.target!==$('appMenu'))return;
+  const box=event.target.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>=box.right||
+     event.clientY<box.top||event.clientY>=box.bottom)closeAppMenu();
 });
 function applyAccent(id){const accent=ACCENTS.find(item=>item.id===id)||ACCENTS[0];settings.accent=accent.id;document.documentElement.style.setProperty('--accent',accent.color);for(const btn of $('accentMenu').children){const on=btn.dataset.accent===accent.id;btn.classList.toggle('selected',on);btn.setAttribute('aria-checked',String(on))}}
 function updateWakeButton(){const active=!!settings.keepAwake;$('wakeBtn').classList.toggle('active',active);$('wakeBtn').title=active?'Разрешить выключение экрана':'Не выключать экран';$('wakeBtn').setAttribute('aria-label',$('wakeBtn').title)}

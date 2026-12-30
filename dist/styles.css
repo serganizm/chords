@@ -105,24 +105,25 @@ html { background-color: var(--bg); }
 @media(max-width:360px) { .topbar:has(#backBtn:not(.hidden)) .brand-icon { display:none } }
 
 html:has(.app-menu[open]) { overflow:hidden }
+.more-btn svg { width:22px; height:22px }
 .app-menu {
-  position:fixed; inset:0 auto 0 0; margin:0; border:0;
-  width:min(320px,84vw); max-width:none; height:100%; max-height:none;
-  padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-  background:var(--bg); color:var(--text); border-radius:0 20px 20px 0;
-  box-shadow:8px 0 35px #0002; overflow-y:auto; overscroll-behavior:contain;
+  position:fixed; inset:auto; margin:0; padding:7px;
+  width:min(270px,calc(100vw - 32px)); max-width:none;
+  max-height:calc(100dvh - var(--menu-top,64px) - max(12px,env(safe-area-inset-bottom)));
+  top:var(--menu-top,64px); right:var(--menu-right,16px);
+  border:1px solid var(--line); border-radius:21px;
+  background:var(--surface); color:var(--text);
+  box-shadow:0 12px 36px #0003; overflow-y:auto; overscroll-behavior:contain;
+  transform-origin:top right;
 }
-.app-menu::backdrop { background:rgba(0,0,0,.46) }
-.drawer-heading {
-  display:flex; align-items:center; justify-content:space-between;
-  font-size:19px; padding:0 0 10px 12px; margin-bottom:10px; border-bottom:1px solid var(--line)
-}
-.app-menu .menu-item { margin-block:4px }
+[data-theme=dark] .app-menu { background:#303030; border-color:#434343 }
+.app-menu::backdrop { background:transparent }
+.app-menu .menu-item { height:48px; font-weight:550; gap:14px }
 .accent-menu {
   display:grid; grid-template-columns:repeat(auto-fit,minmax(36px,1fr)); justify-items:center;
   gap:12px 6px; padding:12px 6px; border-radius:14px; background:var(--surface)
 }
 @media(prefers-reduced-motion:no-preference) {
-  .app-menu[open] { animation:drawer-in .2s ease-out }
-  @keyframes drawer-in { from { transform:translateX(-100%) } }
+  .app-menu[open] { animation:menu-in .14s ease-out }
+  @keyframes menu-in { from { opacity:0; transform:scale(.94) } }
 }
