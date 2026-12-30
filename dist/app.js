@@ -288,10 +288,12 @@ function positionPopup(menu,trigger){
   if(!menu.open)return;
   const button=trigger.getBoundingClientRect();
   const width=document.documentElement.clientWidth;
-  const edge=menu.id==='adjustPanel' ? button.left+(button.width+menu.offsetWidth)/2 : button.right;
+  const adjustment=menu.id==='adjustPanel';
+  const edge=adjustment ? button.left+(button.width+menu.offsetWidth)/2 : button.right;
   const right=Math.max(12,width-edge);
   menu.style.setProperty('--menu-right',Math.min(right,width-menu.offsetWidth-12)+'px');
-  menu.style.setProperty('--menu-top',Math.max(8,Math.min(button.bottom+4,window.innerHeight-100))+'px');
+  const top=adjustment ? button.bottom-menu.offsetHeight : button.bottom+4;
+  menu.style.setProperty('--menu-top',Math.max(8,Math.min(top,window.innerHeight-100))+'px');
 }
 function positionAppMenu(){positionPopup($('appMenu'),$('menuBtn'))}
 window.addEventListener('resize',()=>{
