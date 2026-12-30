@@ -1,5 +1,5 @@
-const CACHE='chords-v74';
-const CORE=['./','./index.html','./styles.css?v=68','./app.js?v=64','./catalog.json','./guitar-chords.json','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
+const CACHE='chords-v75';
+const CORE=['./','./index.html','./styles.css?v=69','./app.js?v=65','./catalog.json','./guitar-chords.json','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
