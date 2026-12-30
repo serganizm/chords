@@ -116,7 +116,6 @@ html:has(.app-menu[open]) { overflow:hidden }
   box-shadow:0 12px 36px #0003; overflow-y:auto; overscroll-behavior:contain;
   transform-origin:top right;
 }
-[data-theme=dark] .app-menu { background:#303030; border-color:#434343 }
 .app-menu::backdrop { background:transparent }
 .app-menu .menu-item { height:48px; font-weight:550; gap:14px }
 .accent-menu {
