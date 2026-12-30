@@ -73,3 +73,21 @@ html { background-color: var(--bg); }
 .controls .publish-song-btn.dirty .sync-dot { background: #ef8625; }
 .controls .publish-song-btn.pending .sync-dot { background: #4185ee; }
 .controls .publish-song-btn.draft .sync-dot { background: #a365df; }
+
+#compactBtn {
+  display:flex; align-items:center; gap:10px; margin:-10px 0 14px;
+  min-height:44px; padding:6px 12px; background:var(--surface); color:var(--muted);
+  border:1px solid var(--line); border-radius:15px; font-size:14px; cursor:pointer;
+}
+#compactLabel { color:var(--text); font-weight:600 }
+.compact-switch { width:36px; padding:3px; border-radius:20px; background:var(--line) }
+.compact-switch::before {
+  content:""; display:block; height:16px; width:16px; background:var(--surface);
+  border-radius:50%; box-shadow:0 1px 3px #0003;
+}
+#compactBtn[aria-pressed=true] .compact-switch { background:var(--primary) }
+#compactBtn[aria-pressed=true] .compact-switch::before { transform:translateX(14px) }
+.shell:has(.song-view:not(.hidden) .compact-lines) { max-width:1440px }
+.song-content.compact-lines { padding-inline:clamp(10px,2vw,24px) }
+.song-pair { display:flex; flex-wrap:wrap; column-gap:3ch; align-items:flex-end }
+.song-phrase { flex:none; width:max-content }

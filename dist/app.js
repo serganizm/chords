@@ -76,7 +76,60 @@ function isChordLine(line){if(isTabLine(line))return false;const trimmed=chordNo
 function alignedSongLines(text){const lines=text.split('\n'),first=lines.findIndex(line=>line.trim());if(first>=0&&isChordLine(lines[first])&&!/^\s/.test(lines[first])){const next=lines.slice(first+1).find(line=>line.trim()),indent=next?.match(/^\s+/)?.[0];if(indent)lines[first]=indent+lines[first]}return lines}
 function transposeChord(token,steps){const match=latinizeChordNotes(token).match(chordToken);if(!match)return token;const key=match[1].toUpperCase()+match[2],index=NOTE_INDEX[key];if(index===undefined)return token;let suffix=match[3];suffix=suffix.replace(/\/([A-H])([#b]?)/gi,(_,n,a)=>'/'+NOTES_SHARP[(NOTE_INDEX[n.toUpperCase()+a]+steps+120)%12]);return NOTES_SHARP[(index+steps+120)%12]+suffix}
 function renderChordLine(line){return line.replace(/\S+/g,part=>{const latin=latinizeChordNotes(part),chord=chordPartCore(latin);if(!chordBody.test(chord))return escapeHtml(part);const start=latin.indexOf(chord);if(start<0)return escapeHtml(part);const changed=transposeChord(chord,state.transpose);return`${escapeHtml(part.slice(0,start))}<button class="song-chord" type="button" data-chord="${escapeHtml(changed)}" aria-label="Показать аппликатуры ${escapeHtml(changed)}">${escapeHtml(changed)}</button>${escapeHtml(part.slice(start+chord.length))}`})}
-function renderSongText(){const html=alignedSongLines(state.song.text).map(line=>{if(isTabLine(line))return`<div class="song-line tab-line">${escapeHtml(line)||' '}</div>`;if(isChordLine(line))return`<div class="song-line chord-line">${renderChordLine(line)||' '}</div>`;return`<div class="song-line">${escapeHtml(line)||' '}</div>`}).join('');$('songContent').innerHTML=html;$('transposeValue').textContent=state.transpose>0?`+${state.transpose}`:state.transpose}
+function renderSongLine(line){
+  if(isTabLine(line))return `<div class="song-line tab-line">${escapeHtml(line)||' '}</div>`;
+  if(isChordLine(line))return `<div class="song-line chord-line">${renderChordLine(line)||' '}</div>`;
+  return `<div class="song-line">${escapeHtml(line)||' '}</div>`;
+}
+
+// Group source lines without changing their text, chord offsets or editor data.
+function compactRows(lines){
+  const rows=[];
+  let pair=null;
+  const section=/^\s*(?:\[|(?:\d+[.)]?\s*)?(?:куплет|припев|бридж|переход|вступление|проигрыш|соло|кода|финал|verse|chorus|bridge|intro|outro|solo)(?:\s|:|$))/i;
+  function lyric(line){
+    return line?.trim() && !isTabLine(line) && !isChordLine(line) &&
+      !section.test(line) && !/^\s*[-–—=*|]+\s*$/.test(line);
+  }
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    let unit;
+    if(isChordLine(line)&&!section.test(line)&&lyric(lines[i+1])){
+      unit=[line,lines[++i]];
+    }else if(lyric(line)){
+      unit=[line];
+    }else{
+      pair=null;
+      rows.push([[line]]);
+      continue;
+    }
+    if(!pair){
+      pair=[unit];
+      rows.push(pair);
+    }else{
+      pair.push(unit);
+      pair=null;
+    }
+  }
+  return rows;
+}
+
+function renderSongText(){
+  const lines=alignedSongLines(state.song.text);
+  const compact=!!settings.compactLines;
+  const content=$('songContent');
+  const group=unit=>unit.map(renderSongLine).join('');
+  $('compactBtn').setAttribute('aria-pressed',String(compact));
+  $('compactLabel').textContent=compact?'Компактный':'Классический';
+  content.classList.toggle('compact-lines',compact);
+  content.innerHTML=compact ? compactRows(lines).map(row=>{
+    if(row.length===1)return group(row[0]);
+    const units=row.map(unit=>`<div class="song-phrase">${group(unit)}</div>`).join('');
+    return `<div class="song-pair">${units}</div>`;
+  }).join('') : group(lines);
+  $('transposeValue').textContent=state.transpose>0?`+${state.transpose}`:state.transpose;
+}
+
 
 // Аппликатуры читаются из локального файла; полная база заранее сохраняется service worker для офлайн-режима.
 let chordDatabasePromise=null,chordDialogPositions=[],chordDialogIndex=0,chordDialogSymbol='',chordDialogNotice='',chordDialogButton=null,chordDialogOverflow='';
@@ -320,4 +373,11 @@ $('chordDialog').addEventListener('click',event=>{if(event.target===$('chordDial
 $('chordPrev').addEventListener('click',()=>moveChordDialog(-1));
 $('chordNext').addEventListener('click',()=>moveChordDialog(1));
 document.addEventListener('keydown',event=>{if($('chordDialog').classList.contains('hidden'))return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeChordDialog()}else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();event.stopImmediatePropagation();moveChordDialog(event.key==='ArrowLeft'?-1:1)}else if(event.key==='Tab'){const items=[$('chordDialogClose'),$('chordPrev'),$('chordNext')].filter(item=>!item.closest('.hidden')&&!item.disabled);const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}}},true);
+$('compactBtn').onclick=()=>{
+  if(!state.song)return;
+  settings.compactLines=!settings.compactLines;
+  persist();
+  renderSongText();
+  $('songContent').scrollLeft=0;
+};
 renderAccentMenu();initialize();
