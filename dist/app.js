@@ -253,16 +253,40 @@ let navQuiet=false,lastBack=0,leavingApp=false,artistsScrollY=0,artistSongsScrol
 function appAtRoot(){return !state.song&&!state.artist&&!($('searchInput').value||'').trim()&&$('editorDialog').classList.contains('hidden')&&$('addSongDialog').classList.contains('hidden')&&$('signInDialog').classList.contains('hidden')}
 function exitDialogOpen(){return !$('exitDialog').classList.contains('hidden')}
 function isInnerView(data){return ['artist','song','editor','add','signin'].includes(data?.view)}
-function reinforceTrap(count=2){if(!isAndroid||leavingApp)return;for(let i=0;i<count;i++)history.pushState({view:'artists',trap:1},'')}
+function reinforceTrap(count=2){if(!isAndroid||leavingApp)return;for(let i=0;i<count;i++)history.pushState({view:'artists',trap:1,depth:(history.state?.depth||0)+1},'')}
 let exitGuardUntil=0,swipeClickUntil=0;
 function guardExit(){exitGuardUntil=Date.now()+320}
 function exitGuarded(){return Date.now()<exitGuardUntil}
 function showExitDialog(){if(!isAndroid||exitDialogOpen())return;syncVisualViewport();$('exitDialog').classList.remove('hidden');guardExit()}
 function hideExitDialog(){$('exitDialog').classList.add('hidden')}
 function dismissExitDialog(){if(!exitDialogOpen()||exitGuarded())return;hideExitDialog();guardExit()}
-function leaveApp(){leavingApp=true;hideExitDialog();history.go(-history.length)}
+let exitTimer;
+function finishExit(){
+  clearTimeout(exitTimer);
+  leavingApp=false;
+  if(!document.hidden)toast('Для выхода нажмите системную кнопку «Назад»');
+}
+function leaveApp(){
+  if(leavingApp)return;
+  hideExitDialog();
+  leavingApp=true;
+  // Android may refuse to close a standalone window opened by the launcher.
+  try{window.close()}catch{}
+  if(window.closed)return;
+  const nav=window.navigation;
+  let steps=history.state?.depth||0;
+  if(nav?.currentEntry){
+    const entries=nav.entries();
+    const index=nav.currentEntry.index;
+    steps=0;
+    while(entries[index-steps-1]?.sameDocument)steps++;
+  }
+  exitTimer=setTimeout(finishExit,800);
+  if(steps>0)history.go(-steps);
+  else finishExit();
+}
 function rememberNavScroll(){const top=window.scrollY;if(!state.song){if(state.artist)artistSongsScrollY=top;else artistsScrollY=top}history.replaceState({...history.state,scrollY:top},'')}
-function pushNav(view){if(navQuiet)return;history.pushState(view,'')}
+function pushNav(view){if(navQuiet)return;history.pushState({...view,depth:(history.state?.depth||0)+1},'')}
 function goBack(){if(exitDialogOpen()){dismissExitDialog();return}if(exitGuarded())return;const now=Date.now();if(now-lastBack<450)return;const dialog=!$('editorDialog').classList.contains('hidden')||!$('addSongDialog').classList.contains('hidden')||!$('signInDialog').classList.contains('hidden');const inside=dialog||!!state.song||!!state.artist||!!($('searchInput').value||'').trim();if(!inside){if(isAndroid)showExitDialog();return}lastBack=now;if(history.state?.view&&history.state.view!=='artists')history.back();else if(!$('editorDialog').classList.contains('hidden'))closeEditor(true);else if(!$('addSongDialog').classList.contains('hidden'))closeAddSong(true);else if(!$('signInDialog').classList.contains('hidden'))closeSignIn(true);else if(state.song)showLibrary();else if(state.artist){state.artist=null;renderLibrary();window.scrollTo(0,artistsScrollY)}else{$('searchInput').value='';renderLibrary()}}
 async function restoreNav(data){navQuiet=true;try{const view=data?.view||'artists';if(view==='editor'||view==='add'||view==='signin')return;if(!$('editorDialog').classList.contains('hidden'))closeEditor(true);if(!$('addSongDialog').classList.contains('hidden'))closeAddSong(true);if(!$('signInDialog').classList.contains('hidden'))closeSignIn(true);if(view==='song'){const draft=drafts.find(item=>item.id===data.id);if(draft){openDraft(draft,{skipHistory:true});return}const song=state.songs.find(item=>String(item.id)===String(data.id));if(song)await openSong(song,{skipHistory:true});return}stopScroll();state.song=null;state.artist=view==='artist'?data.artist||null:null;$('songView').classList.add('hidden');setSongChrome(false);$('libraryView').classList.remove('hidden');renderLibrary();updatePublishStatus();const savedY=Number(data?.scrollY);window.scrollTo(0,Number.isFinite(savedY)?Math.max(0,savedY):view==='artist'?artistSongsScrollY:artistsScrollY)}finally{navQuiet=false}}
 function setTranspose(delta){state.transpose=Math.max(-11,Math.min(11,state.transpose+delta));renderSongText()}
@@ -489,11 +513,11 @@ document.addEventListener('pointerdown',()=>{if(settings.keepAwake&&!wakeLock)re
 history.scrollRestoration='manual';
 history.replaceState({view:'artists'},'');
 if(isAndroid)reinforceTrap(4);
-window.addEventListener('popstate',()=>{lastBack=Date.now();if(leavingApp)return;const data=history.state||{view:'artists'};if(isAndroid&&exitDialogOpen()){reinforceTrap(2);dismissExitDialog();return}if(isAndroid&&appAtRoot()&&!isInnerView(data)){if(exitGuarded()){reinforceTrap(2);return}showExitDialog();reinforceTrap(2);return}restoreNav(data.trap?{view:'artists',scrollY:data.scrollY}:data)});
+window.addEventListener('popstate',()=>{lastBack=Date.now();if(leavingApp){finishExit();return}const data=history.state||{view:'artists'};if(isAndroid&&exitDialogOpen()){reinforceTrap(2);dismissExitDialog();return}if(isAndroid&&appAtRoot()&&!isInnerView(data)){if(exitGuarded()){reinforceTrap(2);return}showExitDialog();reinforceTrap(2);return}restoreNav(data.trap?{view:'artists',scrollY:data.scrollY}:data)});
 let edgeSwipe=null;
 document.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')return;const x=event.clientX,edge=x<=28?'left':x>=innerWidth-28?'right':'';if(!edge){edgeSwipe=null;return}edgeSwipe={x,y:event.clientY,edge}},{passive:true});
 document.addEventListener('pointerup',event=>{if(!edgeSwipe)return;const dx=event.clientX-edgeSwipe.x,dy=event.clientY-edgeSwipe.y,fromLeft=edgeSwipe.edge==='left'&&dx>72,fromRight=edgeSwipe.edge==='right'&&dx<-72;edgeSwipe=null;if((fromLeft||fromRight)&&Math.abs(dx)>Math.abs(dy)*1.2){swipeClickUntil=Date.now()+700;goBack()}},{passive:true});
-document.addEventListener('click',event=>{if(Date.now()>swipeClickUntil)return;event.preventDefault();event.stopPropagation()},{capture:true});
+document.addEventListener('click',event=>{if(Date.now()>swipeClickUntil||event.target.closest('#exitYes,#exitNo'))return;event.preventDefault();event.stopPropagation()},{capture:true});
 document.addEventListener('pointercancel',()=>{edgeSwipe=null});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');
 $('songContent').addEventListener('click',event=>{const button=event.target.closest('.song-chord');if(button)openChordDialog(button.dataset.chord,button)});
