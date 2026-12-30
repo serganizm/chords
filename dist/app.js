@@ -63,6 +63,7 @@ function setHeader(title,back=false){
   $('pageTitle').textContent=title;$('backBtn').classList.toggle('hidden',!back&&!songBar.classList.contains('song-toolbar'))}
 function row(icon,title,meta,onClick){const button=document.createElement('button');button.className='artist-row';button.innerHTML=`<span class="row-icon">${icon}</span><span class="row-copy"><span class="row-title">${escapeHtml(title)}</span><span class="row-meta">${escapeHtml(meta)}</span></span><span class="chevron">›</span>`;button.onclick=onClick;return button}
 function setSongChrome(show){
+  if($('adjustPanel').open)$('adjustPanel').close();
   const header=document.querySelector('.topbar');
   const back=$('backBtn');
   (show ? songBar : header).prepend(back);
@@ -125,6 +126,7 @@ function compactRows(lines){
 }
 
 function renderSongText(){
+  syncPanelValues();
   const lines=alignedSongLines(state.song.text);
   const compact=!!settings.compactLines;
   const content=$('songContent');
@@ -261,7 +263,7 @@ function pushNav(view){if(navQuiet)return;history.pushState(view,'')}
 function goBack(){if(exitDialogOpen()){dismissExitDialog();return}if(exitGuarded())return;const now=Date.now();if(now-lastBack<450)return;const dialog=!$('editorDialog').classList.contains('hidden')||!$('addSongDialog').classList.contains('hidden')||!$('signInDialog').classList.contains('hidden');const inside=dialog||!!state.song||!!state.artist||!!($('searchInput').value||'').trim();if(!inside){if(isAndroid)showExitDialog();return}lastBack=now;if(history.state?.view&&history.state.view!=='artists')history.back();else if(!$('editorDialog').classList.contains('hidden'))closeEditor(true);else if(!$('addSongDialog').classList.contains('hidden'))closeAddSong(true);else if(!$('signInDialog').classList.contains('hidden'))closeSignIn(true);else if(state.song)showLibrary();else if(state.artist){state.artist=null;renderLibrary();window.scrollTo(0,artistsScrollY)}else{$('searchInput').value='';renderLibrary()}}
 async function restoreNav(data){navQuiet=true;try{const view=data?.view||'artists';if(view==='editor'||view==='add'||view==='signin')return;if(!$('editorDialog').classList.contains('hidden'))closeEditor(true);if(!$('addSongDialog').classList.contains('hidden'))closeAddSong(true);if(!$('signInDialog').classList.contains('hidden'))closeSignIn(true);if(view==='song'){const draft=drafts.find(item=>item.id===data.id);if(draft){openDraft(draft,{skipHistory:true});return}const song=state.songs.find(item=>String(item.id)===String(data.id));if(song)await openSong(song,{skipHistory:true});return}stopScroll();state.song=null;state.artist=view==='artist'?data.artist||null:null;$('songView').classList.add('hidden');setSongChrome(false);$('libraryView').classList.remove('hidden');renderLibrary();updatePublishStatus();const savedY=Number(data?.scrollY);window.scrollTo(0,Number.isFinite(savedY)?Math.max(0,savedY):view==='artist'?artistSongsScrollY:artistsScrollY)}finally{navQuiet=false}}
 function setTranspose(delta){state.transpose=Math.max(-11,Math.min(11,state.transpose+delta));renderSongText()}
-function setFont(delta){const size=Math.max(8,Math.min(30,(settings.fontSize||18)+delta));settings.fontSize=size;document.documentElement.style.setProperty('--song-size',size+'px');$('fontValue').textContent=size;persist()}
+function setFont(delta){const size=Math.max(8,Math.min(30,(settings.fontSize||18)+delta));settings.fontSize=size;document.documentElement.style.setProperty('--song-size',size+'px');$('fontValue').textContent=size;syncPanelValues();persist()}
 function setSpeed(value){const range=$('speedRange'),speed=Math.max(Number(range.min),Math.min(Number(range.max),Math.round(Number(value)||1)));range.value=speed;$('speedValue').textContent=speed;settings.speed=String(speed);persist()}
 function updateScrollToggle(){const button=$('scrollToggle'),label=state.scrolling?'Остановить автопрокрутку':'Включить автопрокрутку';$('scrollDock').classList.toggle('scrolling',state.scrolling);button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(state.scrolling));button.title=label}
 function stopScroll(){state.scrolling=false;cancelAnimationFrame(state.scrollFrame);updateScrollToggle();state.lastTime=0;state.scrollCarry=0}
@@ -273,8 +275,9 @@ function applySettings(){const theme=settings.theme||(matchMedia('(prefers-color
   document.documentElement.style.setProperty('--song-size',(settings.fontSize||18)+'px');$('fontValue').textContent=settings.fontSize||18;$('speedRange').value=settings.speed||1;$('speedValue').textContent=$('speedRange').value;applyAccent(settings.accent||'blue');updateWakeButton()}
 function renderAccentMenu(){$('accentMenu').innerHTML=ACCENTS.map(a=>`<button type="button" class="accent-swatch" role="menuitemradio" data-accent="${a.id}" style="--swatch:${a.color}" title="${a.name}" aria-label="${a.name}"></button>`).join('')}
 function closeAccentMenu(){$('accentMenu').classList.add('hidden');$('accentBtn').classList.remove('on');$('accentBtn').setAttribute('aria-expanded','false')}
-function toggleAccentMenu(){const hidden=$('accentMenu').classList.toggle('hidden');$('accentBtn').classList.toggle('on',!hidden);$('accentBtn').setAttribute('aria-expanded',String(!hidden))}
+function toggleAccentMenu(){showPanelChoices(false);const hidden=$('accentMenu').classList.toggle('hidden');$('accentBtn').classList.toggle('on',!hidden);$('accentBtn').setAttribute('aria-expanded',String(!hidden))}
 function closeAppMenu(){
+  showPanelChoices(false);
   const menu=$('appMenu');
   if(menu.open)menu.close();
   $('menuBtn').classList.remove('open');
@@ -456,7 +459,7 @@ $('offlineInfo').addEventListener('click',event=>{
 
 async function syncLibrary(showMessage=true){if(!navigator.onLine){if(showMessage)toast('Нет подключения к интернету');return false}if(showMessage)toast('Проверяю обновления…');setLibraryStatus('busy','Синхронизация…');try{const response=await fetch(`catalog.json?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error();const catalog=await response.json(),oldCatalog=(await dbGet('meta','catalog'))?.value;let dropped=false;if(showMessage){dropped=discardDeviceLibrary();if(!$('editorDialog').classList.contains('hidden'))closeEditor(true);if(!$('addSongDialog').classList.contains('hidden'))closeAddSong(true)}adoptLibraryIdentity(oldCatalog,catalog);const storedById=new Map((await dbGetAll('songs')).map(song=>[song.id,song])),oldById=new Map((oldCatalog?.songs||[]).map(song=>[song.id,song])),pending=[];for(const song of catalog.songs){const stored=storedById.get(song.id),old=oldById.get(song.id),edited=!!(localEditFor(song)||stored?.localEdit);if(showMessage&&edited)dropped=true;const local=!showMessage&&edited;if(local){if(!stored||stored.version!==song.version)pending.push({song,stored,local:true});continue}if(!old||old.version!==song.version||!stored?.text||edited)pending.push({song,stored,local:false})}let texts=null;if(pending.length){$('offlineStatus').textContent='Загружаю песни…';texts=await loadLyricBundle(catalog);if(!texts){let completed=0;await mapPool(pending,6,async item=>{item.text=(await fetchText(item.song.file)).replace(/\s+$/,'');completed++;$('offlineStatus').textContent=`Загрузка ${completed}/${pending.length}`})}}const writes=[];for(const item of pending){const text=texts?texts.get(item.song.id):item.text;if(typeof text!=='string')throw new Error('Нет текста песни');if(item.local)writes.push({...item.stored,id:item.song.id,version:item.song.version,source:songSource(item.song),text:localEditFor(item.song)?.text||item.stored?.text||text,originalText:text,localEdit:true});else writes.push({id:item.song.id,version:item.song.version,source:songSource(item.song),text,originalText:text,localEdit:false})}if(writes.length)await dbPutAll('songs',writes);const newIds=new Set(catalog.songs.map(song=>song.id));for(const old of oldCatalog?.songs||[])if(!newIds.has(old.id))await dbDelete('songs',old.id);await dbPut('meta',{key:'catalog',value:catalog});for(const id of Object.keys(pendingPublish)){const stored=await dbGet('songs',id);const local=localEdits[id]?.text||stored?.text;if(stored?.originalText&&local&&lyricsMatch(local,stored.originalText)){delete localEdits[id];persistLocalEdits();await dbPut('songs',{...stored,text:stored.originalText,localEdit:false});clearPending(id);if(state.song&&String(state.song.id)===String(id)){state.song.text=stored.originalText;state.song.originalText=stored.originalText;state.song.localEdit=false}}}if(showMessage&&state.song?.draft){stopScroll();state.song=null;$('songView').classList.add('hidden');setSongChrome(false);$('libraryView').classList.remove('hidden')}else if(state.song&&!state.song.draft){const fresh=catalog.songs.find(item=>item.id===state.song.id)||catalog.songs.find(item=>item.source&&item.source===songSource(state.song));if(fresh){const stored=await dbGet('songs',fresh.id),edit=localEditFor(fresh);if(stored?.text||edit?.text){state.song={...fresh,text:edit?.text||stored.text,originalText:stored?.originalText||stored?.text||'',localEdit:!!edit||!!stored?.localEdit};if(!$('songView').classList.contains('hidden')){renderSongText();updateLocalEditStatus();updatePublishStatus()}}}}state.songs=catalog.songs;renderLibrary();updatePublishStatus();updatePublishWait();await refreshOfflineInfo(true);if(showMessage){const parts=[];if(dropped)parts.push('Локальные изменения сброшены');if(pending.length)parts.push(`Обновлено песен: ${pending.length}`);toast(parts.length?parts.join('. '):'У вас последняя версия')}return true}catch{await refreshOfflineInfo(false,true);if(showMessage)toast('Не удалось загрузить обновления');return false}}
 async function initialize(){bindVisualViewport();applySettings();persist();updateAuthUi();waitGoogle();restoreAuth();if(settings.keepAwake)requestWakeLock(false);const saved=(await dbGet('meta','catalog'))?.value;if(saved){state.songs=saved.songs;renderLibrary();await refreshOfflineInfo()}else{$('libraryList').innerHTML='<div class="empty">Загружаю песни на устройство…</div>';$('summaryText').textContent=''}if(navigator.onLine)await syncLibrary(false);else if(!saved){await refreshOfflineInfo();setLibraryStatus('warning','Нужен интернет');$('libraryList').innerHTML='<div class="empty">Для первой загрузки библиотеки подключитесь к интернету</div>'}}
-$('searchInput').addEventListener('input',renderLibrary);$('backBtn').onclick=goBack;$('transposeDown').onclick=()=>setTranspose(-1);$('transposeUp').onclick=()=>setTranspose(1);$('fontDown').onclick=()=>setFont(-1);$('fontUp').onclick=()=>setFont(1);$('scrollToggle').onclick=toggleScroll;$('speedDown').onclick=()=>setSpeed(Number($('speedRange').value)-1);$('speedUp').onclick=()=>setSpeed(Number($('speedRange').value)+1);$('speedRange').addEventListener('input',event=>setSpeed(event.target.value));$('menuBtn').onclick=toggleAppMenu;$('themeBtn').onclick=()=>{settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';applySettings();persist();closeAppMenu()};$('accentBtn').onclick=event=>{event.stopPropagation();toggleAccentMenu()};$('accentMenu').addEventListener('click',event=>{const btn=event.target.closest('[data-accent]');if(!btn)return;applyAccent(btn.dataset.accent);persist();closeAppMenu()});$('wakeBtn').onclick=()=>{toggleWakeLock();closeAppMenu()};$('updateBtn').onclick=()=>{closeAppMenu();syncLibrary(true)};$('editSongBtn').onclick=openEditor;$('publishSongBtn').onclick=publishCurrentSong;$('editorClose').onclick=closeEditor;$('editorCancel').onclick=closeEditor;$('editorSave').onclick=saveLocalEdit;$('restoreSongBtn').onclick=restoreOriginal;$('editorDialog').addEventListener('click',event=>{if(event.target===$('editorDialog'))closeEditor()});$('accountBtn').onclick=()=>auth.token?signOut():signIn();$('accountAvatar').onerror=()=>{auth.picture='';updateAuthUi()};$('signInClose').onclick=closeSignIn;$('signInDialog').addEventListener('click',event=>{if(event.target===$('signInDialog'))closeSignIn()});$('newSongBtn').onclick=openAddSong;$('addSongClose').onclick=closeAddSong;$('addSongCancel').onclick=closeAddSong;$('addSongSave').onclick=saveNewSong;$('addSongDialog').addEventListener('click',event=>{if(event.target===$('addSongDialog'))closeAddSong()});$('exitNo').onclick=hideExitDialog;$('exitYes').onclick=leaveApp;$('exitDialog').addEventListener('click',event=>{if(event.target===$('exitDialog'))hideExitDialog()});document.addEventListener('keydown',event=>{if(event.key!=='Escape'||$('appMenu').open||$('offlineInfo').open)return;if(!$('exitDialog').classList.contains('hidden')){hideExitDialog();return}if(!$('editorDialog').classList.contains('hidden'))closeEditor();else if(!$('addSongDialog').classList.contains('hidden'))closeAddSong();else if(!$('signInDialog').classList.contains('hidden'))closeSignIn();else closeAppMenu()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&settings.keepAwake&&!wakeLock)requestWakeLock(false)});
+$('searchInput').addEventListener('input',renderLibrary);$('backBtn').onclick=goBack;$('transposeDown').onclick=()=>setTranspose(-1);$('transposeUp').onclick=()=>setTranspose(1);$('fontDown').onclick=()=>setFont(-1);$('fontUp').onclick=()=>setFont(1);$('scrollToggle').onclick=toggleScroll;$('speedDown').onclick=()=>setSpeed(Number($('speedRange').value)-1);$('speedUp').onclick=()=>setSpeed(Number($('speedRange').value)+1);$('speedRange').addEventListener('input',event=>setSpeed(event.target.value));$('menuBtn').onclick=toggleAppMenu;$('themeBtn').onclick=()=>{settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';applySettings();persist();closeAppMenu()};$('accentBtn').onclick=event=>{event.stopPropagation();toggleAccentMenu()};$('accentMenu').addEventListener('click',event=>{const btn=event.target.closest('[data-accent]');if(!btn)return;applyAccent(btn.dataset.accent);persist();closeAppMenu()});$('wakeBtn').onclick=()=>{toggleWakeLock();closeAppMenu()};$('updateBtn').onclick=()=>{closeAppMenu();syncLibrary(true)};$('editSongBtn').onclick=openEditor;$('publishSongBtn').onclick=publishCurrentSong;$('editorClose').onclick=closeEditor;$('editorCancel').onclick=closeEditor;$('editorSave').onclick=saveLocalEdit;$('restoreSongBtn').onclick=restoreOriginal;$('editorDialog').addEventListener('click',event=>{if(event.target===$('editorDialog'))closeEditor()});$('accountBtn').onclick=()=>auth.token?signOut():signIn();$('accountAvatar').onerror=()=>{auth.picture='';updateAuthUi()};$('signInClose').onclick=closeSignIn;$('signInDialog').addEventListener('click',event=>{if(event.target===$('signInDialog'))closeSignIn()});$('newSongBtn').onclick=openAddSong;$('addSongClose').onclick=closeAddSong;$('addSongCancel').onclick=closeAddSong;$('addSongSave').onclick=saveNewSong;$('addSongDialog').addEventListener('click',event=>{if(event.target===$('addSongDialog'))closeAddSong()});$('exitNo').onclick=hideExitDialog;$('exitYes').onclick=leaveApp;$('exitDialog').addEventListener('click',event=>{if(event.target===$('exitDialog'))hideExitDialog()});document.addEventListener('keydown',event=>{if(event.key!=='Escape'||$('appMenu').open||$('offlineInfo').open||$('adjustPanel').open)return;if(!$('exitDialog').classList.contains('hidden')){hideExitDialog();return}if(!$('editorDialog').classList.contains('hidden'))closeEditor();else if(!$('addSongDialog').classList.contains('hidden'))closeAddSong();else if(!$('signInDialog').classList.contains('hidden'))closeSignIn();else closeAppMenu()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&settings.keepAwake&&!wakeLock)requestWakeLock(false)});
 document.addEventListener('pointerdown',()=>{if(settings.keepAwake&&!wakeLock)requestWakeLock(false)});
 history.scrollRestoration='manual';
 history.replaceState({view:'artists'},'');
@@ -481,4 +484,80 @@ $('compactBtn').onclick=()=>{
   renderSongText();
   $('songContent').scrollLeft=0;
 };
+function applySongPanel(){
+  const mode=String(settings.songPanel??2);
+  $('songTools').dataset.panel=mode;
+  $('panelNumber').textContent=mode==='0'?'Прежний':'№'+mode;
+  for(const btn of $('panelChoices').children){
+    btn.setAttribute('aria-pressed',String(btn.dataset.choice===mode));
+  }
+}
+function showPanelChoices(open){
+  $('panelChoices').classList.toggle('hidden',!open);
+  $('panelPicker').setAttribute('aria-expanded',String(open));
+  if(open)closeAccentMenu();
+}
+$('panelPicker').onclick=()=>showPanelChoices($('panelChoices').classList.contains('hidden'));
+$('panelChoices').onclick=event=>{
+  const target=event.target.closest('[data-choice]');
+  if(!target)return;
+  settings.songPanel=target.dataset.choice;
+  applySongPanel();
+  persist();
+  closeAppMenu();
+};
+function syncPanelValues(){
+  const shift=state.transpose||0;
+  const font=settings.fontSize||18;
+  const tone=shift>0?'+'+shift:String(shift);
+  $('fontReadout').textContent=font;
+  $('transposeReadout').textContent=tone;
+  $('fontPopup').setAttribute('aria-label','Размер текста '+font+' пикселей');
+  $('transposePopup').setAttribute('aria-label','Тональность '+tone);
+  $('classicMode').setAttribute('aria-pressed',String(!settings.compactLines));
+  $('compactMode').setAttribute('aria-pressed',String(!!settings.compactLines));
+  const isFont=$('adjustPanel').dataset.kind==='font';
+  $('adjustRange').value=isFont?font:shift;
+  $('adjustValue').textContent=isFont?font+' px':tone;
+  $('adjustDown').disabled=isFont?font<=8:shift<=-11;
+  $('adjustUp').disabled=isFont?font>=30:shift>=11;
+}
+function positionAdjustment(){
+  const box=$('adjustPanel');
+  if(box.open)positionPopup(box,$(box.dataset.kind+'Popup'));
+}
+function openAdjustment(kind){
+  const box=$('adjustPanel'), range=$('adjustRange');
+  box.dataset.kind=kind;
+  const isFont=kind==='font';
+  $('adjustTitle').textContent=isFont?'Размер текста':'Тональность';
+  range.min=isFont?8:-11;
+  range.max=isFont?30:11;
+  syncPanelValues();
+  box.showModal();
+  positionAdjustment();
+  range.focus({preventScroll:true});
+}
+function adjustBy(delta){
+  if(!state.song)return;
+  if($('adjustPanel').dataset.kind==='font')setFont(delta);
+  else setTranspose(delta);
+}
+$('fontPopup').onclick=()=>openAdjustment('font');
+$('transposePopup').onclick=()=>openAdjustment('transpose');
+$('adjustDown').onclick=()=>adjustBy(-1);
+$('adjustUp').onclick=()=>adjustBy(1);
+$('adjustRange').oninput=event=>{
+  const current=$('adjustPanel').dataset.kind==='font'?(settings.fontSize||18):state.transpose;
+  adjustBy(Number(event.target.value)-current);
+};
+$('adjustPanel').onclick=event=>{
+  if(event.target!==event.currentTarget)return;
+  const rect=event.target.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>=rect.right||event.clientY<rect.top||event.clientY>=rect.bottom)event.target.close();
+};
+window.addEventListener('resize',positionAdjustment);
+$('classicMode').onclick=()=>{if(settings.compactLines)$('compactBtn').click()};
+$('compactMode').onclick=()=>{if(!settings.compactLines)$('compactBtn').click()};
+applySongPanel();
 renderAccentMenu();initialize();
