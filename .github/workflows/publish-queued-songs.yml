@@ -62,6 +62,12 @@ jobs:
           python3 - <<'PY'
           import json, pathlib
           data = json.load(open("queue.json"))
+          def catalog_text(raw, file):
+              lines = raw.replace("\r\n", "\n").replace("\r", "\n").strip("\n").split("\n")
+              if lines[0].strip().rstrip("_") == file.stem.strip().rstrip("_"):
+                  lines = lines[1:]
+              return "\n".join(lines).strip("\n")
+
           keys = []
           for song in data.get("songs") or []:
               path = song["path"]
@@ -71,7 +77,9 @@ jobs:
               text = song["text"]
               if not text.endswith("\n"):
                   text += "\n"
-              pathlib.Path(path).write_text(text, encoding="utf-8")
+              file = pathlib.Path(path)
+              if not file.exists() or catalog_text(file.read_text(encoding="utf-8"), file) != catalog_text(text, file):
+                  file.write_text(text, encoding="utf-8")
               keys.append(song["key"])
           json.dump({"keys": keys}, open("ack.json", "w"))
           PY
