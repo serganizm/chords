@@ -74,7 +74,10 @@ function setSongChrome(show){
   $('scrollDock').classList.toggle('hidden',!show);
   lastSongY=0;
 }
-function syncVisualViewport(){const vv=window.visualViewport;const height=Math.max(1,Math.round(vv?.height||window.innerHeight||document.documentElement.clientHeight||0));const top=Math.max(0,Math.round(vv?.offsetTop||0));const bottom=Math.max(0,Math.round((window.innerHeight||height)-(top+height)));document.documentElement.style.setProperty('--vv-height',height+'px');document.documentElement.style.setProperty('--vv-top',top+'px');document.documentElement.style.setProperty('--vv-bottom',bottom+'px');document.documentElement.classList.toggle('editor-compact',height<640)}
+function syncVisualViewport(){const vv=window.visualViewport;
+  document.documentElement.style.setProperty('--vv-left',(vv?.offsetLeft||0)+'px');
+  document.documentElement.style.setProperty('--vv-width',(vv?.width||document.documentElement.clientWidth)+'px');
+  const height=Math.max(1,Math.round(vv?.height||window.innerHeight||document.documentElement.clientHeight||0));const top=Math.max(0,Math.round(vv?.offsetTop||0));const bottom=Math.max(0,Math.round((window.innerHeight||height)-(top+height)));document.documentElement.style.setProperty('--vv-height',height+'px');document.documentElement.style.setProperty('--vv-top',top+'px');document.documentElement.style.setProperty('--vv-bottom',bottom+'px');document.documentElement.classList.toggle('editor-compact',height<640)}
 function bindVisualViewport(){syncVisualViewport();window.addEventListener('resize',syncVisualViewport);window.visualViewport?.addEventListener('resize',syncVisualViewport);window.visualViewport?.addEventListener('scroll',syncVisualViewport)}
 function showLibrary(){stopScroll();state.song=null;$('songView').classList.add('hidden');setSongChrome(false);$('libraryView').classList.remove('hidden');closeAppMenu();updatePublishStatus();renderLibrary();window.scrollTo(0,state.artist?artistSongsScrollY:artistsScrollY)}
 function draftRow(draft){const wrap=document.createElement('div');wrap.className='draft-row';const main=document.createElement('button');main.type='button';main.className='row-main';const status=draft.status==='sent'?'Отправлено':'Не отправлено';main.innerHTML=`<span class="row-icon">${escapeHtml((draft.artist.trim()[0]||'♪').toUpperCase())}</span><span class="row-copy"><span class="row-title">${escapeHtml(draft.title)}</span><span class="row-meta">${escapeHtml(draft.artist)} · ${status}</span></span>`;main.onclick=()=>openDraft(draft);const send=document.createElement('button');send.type='button';send.className='send-draft-btn';send.textContent=draft.status==='sending'?'Отправка':draft.status==='sent'?'Отправлено':'Отправить';send.disabled=draft.status!=='saved'||sendingDrafts.has(draft.id);send.onclick=event=>{event.stopPropagation();sendDraft(draft.id)};wrap.append(main,send);return wrap}
@@ -254,7 +257,7 @@ function reinforceTrap(count=2){if(!isAndroid||leavingApp)return;for(let i=0;i<c
 let exitGuardUntil=0,swipeClickUntil=0;
 function guardExit(){exitGuardUntil=Date.now()+320}
 function exitGuarded(){return Date.now()<exitGuardUntil}
-function showExitDialog(){if(!isAndroid||exitDialogOpen())return;$('exitDialog').classList.remove('hidden');guardExit()}
+function showExitDialog(){if(!isAndroid||exitDialogOpen())return;syncVisualViewport();$('exitDialog').classList.remove('hidden');guardExit()}
 function hideExitDialog(){$('exitDialog').classList.add('hidden')}
 function dismissExitDialog(){if(!exitDialogOpen()||exitGuarded())return;hideExitDialog();guardExit()}
 function leaveApp(){leavingApp=true;hideExitDialog();history.go(-history.length)}
