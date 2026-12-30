@@ -73,3 +73,22 @@ html { background-color: var(--bg); }
 .controls .publish-song-btn.dirty .sync-dot { background: #ef8625; }
 .controls .publish-song-btn.pending .sync-dot { background: #4185ee; }
 .controls .publish-song-btn.draft .sync-dot { background: #a365df; }
+
+.layout-tools {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:-10px 0 14px;
+}
+.layout-tools button {
+  border:1px solid var(--line); border-radius:13px; background:var(--surface);
+  color:var(--text); font-weight:600; font-size:14px; min-height:42px;
+  padding:0 13px; cursor:pointer;
+}
+.layout-tools button[aria-pressed=true] {
+  background:var(--primary-soft); color:var(--primary); border-color:var(--primary);
+}
+#layoutInfo { color:var(--muted); font-size:12px; margin-left:auto }
+.shell:has(.song-view.wide-reader:not(.hidden)) { max-width:1320px }
+#songView.adaptive .song-content { padding:12px; overflow-anchor:none }
+.song-page { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(28px,4vw,54px) }
+.song-page + .song-page { margin-top:16px; padding-top:16px; border-top:1px solid var(--line) }
+.song-column { overflow-x:auto; min-width:0 }
+#songView.adaptive .song-line { line-height:1.55 }
