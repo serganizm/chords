@@ -69,3 +69,7 @@ html { background-color: var(--bg); }
     z-index: 100;
   }
 }
+
+.controls .publish-song-btn.dirty .sync-dot { background: #ef8625; }
+.controls .publish-song-btn.pending .sync-dot { background: #4185ee; }
+.controls .publish-song-btn.draft .sync-dot { background: #a365df; }

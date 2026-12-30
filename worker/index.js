@@ -171,10 +171,17 @@ async function getGithubFile(env, path) {
   return { text: fromBase64(data.content).replace(/\r\n?/g, '\n'), sha: data.sha };
 }
 
+function catalogText(raw,path){
+  const text=normalizeSongText(raw);
+  const [first,...rest]=text.split('\n');
+  const name=path.split('/').pop().replace(/\.txt$/i,'').trim().replace(/_+$/,'');
+  return first.trim().replace(/_+$/,'')===name ? normalizeSongText(rest.join('\n')) : text;
+}
+
 async function putGithubFile(env, path, text, message) {
   const normalized = text.endsWith('\n') ? text : `${text}\n`;
   const existing = await getGithubFile(env, path);
-  if (existing && normalizeSongText(existing.text) === normalizeSongText(normalized)) return { path, sha: existing.sha, unchanged: true };
+  if (existing && catalogText(existing.text,path) === catalogText(normalized,path)) return { path, sha: existing.sha, unchanged: true };
   const branch = env.GITHUB_BRANCH || 'main';
   const { response, data } = await githubFile(env, path, {
     method: 'PUT',
@@ -273,8 +280,8 @@ export default {
         const message = `${action} lyrics for '${artist} - ${title}'`;
         const normalized = text.endsWith('\n') ? text : `${text}\n`;
         try {
-          await putGithubFile(env, path, text, message);
-          return json({ ok: true, path, queued: false }, 200, origin);
+          const result = await putGithubFile(env, path, text, message);
+          return json({ ok: true, path, queued: false, unchanged: !!result.unchanged }, 200, origin);
         } catch (error) {
           const failed = error instanceof Error ? error.message : '';
           if (!/отказал|не настроен|доступ/i.test(failed)) throw error;

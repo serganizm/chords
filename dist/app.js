@@ -143,11 +143,42 @@ function lyricsMatch(a,b){return lyricsKey(a)===lyricsKey(b)}
 async function openSong(song,options={}){let stored=await dbGet('songs',song.id);if(!stored?.text&&navigator.onLine){await syncLibrary(false);stored=await dbGet('songs',song.id)}const fallback=localEditFor(song);if(!stored?.text&&!fallback?.text){toast('Песня ещё не загружена на устройство');return}if(!options.skipHistory)rememberNavScroll();state.song={...song,text:fallback?.text||stored.text,originalText:stored?.originalText||stored?.text||'',localEdit:!!fallback||!!stored.localEdit};state.transpose=0;$('libraryView').classList.add('hidden');$('songView').classList.remove('hidden');setScrollDock(true);$('songArtist').textContent=song.artist;$('songTitle').textContent=song.title;setHeader(song.artist,true);$('offlineStatus').classList.add('hidden');closeAppMenu();updateFavorite();if(pendingPublish[song.id]&&lyricsMatch(state.song.text,state.song.originalText))clearPending(song.id);updateLocalEditStatus();updatePublishStatus();updatePublishWait();renderSongText();window.scrollTo(0,0);if(!options.skipHistory)pushNav({view:'song',artist:song.artist,id:song.id})}
 function updateLocalEditStatus(){$('localEditStatus').classList.toggle('hidden',!state.song?.localEdit)}
 function updatePublishWait(){const pending=!!(state.song&&pendingPublish[state.song.id]);$('publishWaitStatus').classList.toggle('hidden',!pending);$('updateBtn').classList.toggle('active',hasPending())}
-function isSongSynced(){if(!state.song)return true;if(pendingPublish[state.song.id])return false;if(state.song.localEdit)return false;if(!state.song.originalText)return true;return lyricsMatch(state.song.text,state.song.originalText)}
-function updatePublishStatus(){const btn=$('publishSongBtn');if(!btn)return;const show=!!state.song;btn.classList.toggle('hidden',!show);if(!show)return;const locked=!auth.allowed;if(state.song.draft){const draft=drafts.find(item=>item.id===state.song.id);const pending=draft?.status==='sending'||sendingDrafts.has(state.song.id)||publishing;const sent=draft?.status==='sent';btn.disabled=locked||pending||sent;btn.classList.toggle('pending',pending);btn.classList.toggle('synced',sent);btn.classList.toggle('dirty',!pending&&!sent);$('publishLabel').textContent=pending?'Отправка':sent?'Отправлено':'Отправить';btn.title=locked?'Отправка на сайт недоступна':sent?'Уже отправлено в GitHub':'Отправить в GitHub один раз';btn.setAttribute('aria-label',btn.title);return}btn.disabled=locked||publishing;const pending=!!pendingPublish[state.song.id];const synced=!pending&&isSongSynced();btn.classList.toggle('pending',pending);btn.classList.toggle('synced',synced);btn.classList.toggle('dirty',!pending&&!synced);$('publishLabel').textContent=publishing?'Отправка':pending?'Отправка':synced?'На сайте':'На сайт';btn.title=locked?'Отправка на сайт недоступна':pending?'Отправлено в GitHub, ждёт появления на сайте':synced?'Совпадает с GitHub':'Есть локальные изменения';btn.setAttribute('aria-label',btn.title)}
-function openEditor(){syncVisualViewport();$('songEditor').value=state.song.text;$('editorTitle').textContent=state.song.title;$('editorDialog').classList.remove('hidden');document.body.style.overflow='hidden';pushNav({view:'editor'});setTimeout(()=>{syncVisualViewport();$('songEditor').focus()},50)}
+function isSongSynced(){
+  const song=state.song;
+  return !song || !song.originalText || lyricsMatch(song.text,song.originalText);
+}
+function updatePublishStatus(){
+  const btn=$('publishSongBtn'), song=state.song;
+  btn.classList.toggle('hidden',!song);
+  if(!song)return;
+  const draft=song.draft && drafts.find(item=>item.id===song.id);
+  const pending=song.draft
+    ? draft?.status==='sending'||sendingDrafts.has(song.id)
+    : publishing===song.id||!!pendingPublish[song.id];
+  const synced=song.draft ? draft?.status==='sent' : isSongSynced();
+  const status=pending?'pending':synced?'synced':song.draft?'draft':'dirty';
+  for(const key of ['pending','synced','draft','dirty'])btn.classList.toggle(key,key===status);
+  btn.disabled=!auth.allowed||!!publishing||pending||synced||!!(song.draft&&!draft);
+  const label=pending?'Отправка':synced?(song.draft?'Отправлено':'На сайте'):song.draft?'Черновик':'Изменено';
+  $('publishLabel').textContent=label;
+  btn.title=btn.disabled?label:'Опубликовать в GitHub';
+  btn.setAttribute('aria-label',btn.disabled?label:label+'. '+btn.title);
+}
+function openEditor(){if(state.song.draft&&(sendingDrafts.has(state.song.id)||drafts.find(d=>d.id===state.song.id)?.status==='sent'))return;if(publishing===state.song.id||pendingPublish[state.song.id]){toast("Дождитесь обновления каталога");return}syncVisualViewport();$('songEditor').value=state.song.text;$('editorTitle').textContent=state.song.title;$('editorDialog').classList.remove('hidden');document.body.style.overflow='hidden';pushNav({view:'editor'});setTimeout(()=>{syncVisualViewport();$('songEditor').focus()},50)}
 function closeEditor(fromHistory){$('editorDialog').classList.add('hidden');if($('addSongDialog').classList.contains('hidden')&&$('signInDialog').classList.contains('hidden'))document.body.style.overflow='';if(!fromHistory&&history.state?.view==='editor')history.back()}
-async function saveLocalEdit(){const text=normalizeSongText($('songEditor').value);if(!text.trim()){toast('Текст песни не может быть пустым');return}try{const record=await dbGet('songs',state.song.id),originalText=record?.originalText||record?.text||state.song.text;localEdits[state.song.id]={text,updatedAt:Date.now(),source:songSource(state.song)};persistLocalEdits();await dbPut('songs',{...record,id:state.song.id,version:state.song.version,originalText,text,localEdit:true,source:songSource(state.song)});const saved=await dbGet('songs',state.song.id);if(saved?.text!==text)throw new Error('Проверка сохранения не пройдена');state.song.text=text;state.song.localEdit=true;renderSongText();updateLocalEditStatus();updatePublishStatus();closeEditor();toast('Сохранено на этом устройстве')}catch{toast('Не удалось сохранить. Проверьте доступ к хранилищу')}}
+async function saveLocalEdit(){const text=normalizeSongText($('songEditor').value);if(!text.trim()){toast('Текст песни не может быть пустым');return}try{
+  if(state.song.draft){
+    const draft=drafts.find(d=>d.id===state.song.id);
+    if(!draft||draft.status!=='saved')return;
+    draft.text=text;persistDrafts();state.song.text=text;renderSongText();closeEditor();return;
+  }
+  const record=await dbGet('songs',state.song.id),originalText=record?.originalText||record?.text||state.song.text;if(record&&lyricsMatch(text,originalText)){
+  delete localEdits[state.song.id];
+  persistLocalEdits();
+  await dbPut('songs',{...record,id:state.song.id,originalText,text:originalText,localEdit:false});
+  Object.assign(state.song,{text:originalText,originalText,localEdit:false});
+  renderSongText();updateLocalEditStatus();updatePublishStatus();closeEditor();toast('Нет изменений');return;
+}localEdits[state.song.id]={text,updatedAt:Date.now(),source:songSource(state.song)};persistLocalEdits();await dbPut('songs',{...record,id:state.song.id,version:state.song.version,originalText,text,localEdit:true,source:songSource(state.song)});const saved=await dbGet('songs',state.song.id);if(saved?.text!==text)throw new Error('Проверка сохранения не пройдена');state.song.text=text;state.song.localEdit=true;renderSongText();updateLocalEditStatus();updatePublishStatus();closeEditor();toast('Сохранено на этом устройстве')}catch{toast('Не удалось сохранить. Проверьте доступ к хранилищу')}}
 async function restoreOriginal(){try{const record=await dbGet('songs',state.song.id);if(!record?.originalText){toast('Исходный текст не найден');return}delete localEdits[state.song.id];persistLocalEdits();await dbPut('songs',{...record,text:record.originalText,localEdit:false});state.song.text=record.originalText;state.song.localEdit=false;$('songEditor').value=record.originalText;renderSongText();updateLocalEditStatus();updatePublishStatus();closeEditor();toast('Исходный текст восстановлен')}catch{toast('Не удалось восстановить исходный текст')}}
 function updateFavorite(){$('favoriteBtn').textContent=favorites.has(state.song.id)?'★':'☆';$('favoriteBtn').setAttribute('aria-label',favorites.has(state.song.id)?'Убрать из избранного':'Добавить в избранное')}
 const isAndroid=/Android/i.test(navigator.userAgent);
@@ -202,11 +233,68 @@ function openAddSong(){syncVisualViewport();$('addSongArtist').value=state.artis
 function closeAddSong(fromHistory){$('addSongDialog').classList.add('hidden');if($('editorDialog').classList.contains('hidden')&&$('signInDialog').classList.contains('hidden'))document.body.style.overflow='';if(!fromHistory&&history.state?.view==='add')history.back()}
 async function publishSong({artist,title,text,source}){if(!auth.allowed)throw new Error('Нужен вход');toast('Сохраняю в GitHub…');return api('/songs',{method:'POST',body:JSON.stringify({artist,title,text,source})})}
 function publishError(error){if(error.message==='no api')return'API ещё не настроен';if(/вход|истекла/i.test(error.message||''))return error.message||'Сессия истекла, войдите снова';return error.message||'Не удалось сохранить в GitHub'}
-async function markSongPublished(text){delete localEdits[state.song.id];persistLocalEdits();const record=await dbGet('songs',state.song.id);await dbPut('songs',{...record,id:state.song.id,version:state.song.version,originalText:text,text,localEdit:false});state.song.text=text;state.song.localEdit=false;state.song.originalText=text;renderSongText();updateLocalEditStatus();updatePublishStatus()}
+async function markSongPublished(song,text){
+  const record=await dbGet('songs',song.id);
+  if(localEdits[song.id]&&!lyricsMatch(localEdits[song.id].text,text))return;
+  await dbPut('songs',{...record,id:song.id,version:song.version,originalText:text,text,localEdit:false});
+  delete localEdits[song.id];
+  persistLocalEdits();
+  if(state.song?.id!==song.id)return;
+  Object.assign(state.song,{text,originalText:text,localEdit:false});
+  renderSongText();updateLocalEditStatus();updatePublishStatus();
+}
 function openDraft(draft,options={}){stopScroll();if(!options.skipHistory)rememberNavScroll();state.song={id:draft.id,artist:draft.artist,title:draft.title,text:draft.text,originalText:'',localEdit:true,draft:true};state.transpose=0;$('libraryView').classList.add('hidden');$('songView').classList.remove('hidden');setScrollDock(true);$('songArtist').textContent=draft.artist;$('songTitle').textContent=draft.title;setHeader(draft.artist,true);$('offlineStatus').classList.add('hidden');closeAppMenu();updateFavorite();updateLocalEditStatus();updatePublishStatus();updatePublishWait();renderSongText();window.scrollTo(0,0);if(!options.skipHistory)pushNav({view:'song',artist:draft.artist,id:draft.id,draft:true})}
 function saveNewSong(){const artist=$('addSongArtist').value.trim(),title=$('addSongName').value.trim(),text=normalizeSongText($('addSongText').value);if(!artist||!title){toast('Укажите исполнителя и название');return}if(!text.trim()){toast('Текст песни не может быть пустым');return}const key=draftKey(artist,title);const existing=drafts.find(item=>draftKey(item.artist,item.title)===key&&item.status!=='sent');if(existing?.status==='sending'){toast('Эта песня уже отправляется');return}if(existing){existing.artist=artist;existing.title=title;existing.text=text;existing.status='saved'}else drafts.unshift({id:`draft:${Date.now()}:${Math.random().toString(36).slice(2,8)}`,artist,title,text,status:'saved'});persistDrafts();closeAddSong();if(state.song)showLibrary();else renderLibrary();toast('Сохранено на устройстве. Нажмите «Отправить» в списке')}
-async function sendDraft(id){if(sendingDrafts.has(id))return;const draft=drafts.find(item=>item.id===id);if(!draft||draft.status==='sent'||draft.status==='sending')return;if(!auth.allowed){toast('Нужен вход');return}sendingDrafts.add(id);draft.status='sending';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();try{await publishSong({artist:draft.artist,title:draft.title,text:draft.text});const current=drafts.find(item=>item.id===id);if(current)current.status='sent';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();toast('Отправлено в GitHub. Нажмите «Загрузить», когда песня появится в каталоге')}catch(error){const current=drafts.find(item=>item.id===id);if(current&&current.status==='sending')current.status='saved';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();toast(publishError(error))}finally{sendingDrafts.delete(id)}}
-async function publishCurrentSong(){if(!state.song||publishing)return;if(state.song.draft){await sendDraft(state.song.id);return}if(!auth.allowed){toast('Нужен вход');return}const text=normalizeSongText(state.song.text);if(!text.trim()){toast('Текст песни не может быть пустым');return}publishing=true;updatePublishStatus();try{const saved=await publishSong({artist:state.song.artist,title:state.song.title,text,source:songSource(state.song)});if(saved.queued){markPending(state.song.id);updatePublishWait();toast('Отправлено. Когда песня появится на сайте, нажмите «Загрузить» в меню')}else{clearPending(state.song.id);await markSongPublished(text);updatePublishWait();toast('Сохранено в GitHub. Нажмите «Загрузить» в меню, когда каталог обновится')}}catch(error){toast(publishError(error))}finally{publishing=false;updatePublishStatus()}}
+async function sendDraft(id){if(sendingDrafts.has(id))return;const draft=drafts.find(item=>item.id===id);if(!draft||draft.status==='sent'||draft.status==='sending')return;if(!auth.allowed){toast('Нужен вход');return}if(!confirmPublication(draft))return;sendingDrafts.add(id);draft.status='sending';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();try{
+  const remote=await api('/songs?'+new URLSearchParams({artist:draft.artist,title:draft.title}),{cache:'no-store'});
+  if(remote.exists)throw new Error('Песня уже есть в GitHub. Обновите каталог и откройте её для редактирования');
+  await publishSong({artist:draft.artist,title:draft.title,text:draft.text});const current=drafts.find(item=>item.id===id);if(current)current.status='sent';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();toast('Отправлено в GitHub. Нажмите «Загрузить», когда песня появится в каталоге')}catch(error){const current=drafts.find(item=>item.id===id);if(current&&current.status==='sending')current.status='saved';persistDrafts();renderLibrary();if(state.song?.id===id)updatePublishStatus();toast(publishError(error))}finally{sendingDrafts.delete(id);if(state.song?.id===id)updatePublishStatus()}}
+function catalogText(raw,path){
+  const text=normalizeSongText(raw);
+  const [first,...rest]=text.split('\n');
+  const name=path.split('/').pop().replace(/\.txt$/i,'').trim().replace(/_+$/,'');
+  return first.trim().replace(/_+$/,'')===name ? normalizeSongText(rest.join('\n')) : text;
+}
+function confirmPublication(song){
+  return window.confirm(`Опубликовать «${song.artist} — ${song.title}» в GitHub? Песня будет доступна на сайте.`);
+}
+async function publishCurrentSong(){
+  const song=state.song;
+  if(!song||publishing||pendingPublish[song.id])return;
+  if(song.draft)return sendDraft(song.id);
+  if(!auth.allowed||isSongSynced())return;
+  const text=normalizeSongText(song.text), source=songSource(song);
+  if(!text.trim()||!confirmPublication(song))return;
+  publishing=song.id;
+  updatePublishStatus();
+  try{
+    const remote=await api('/songs?source='+encodeURIComponent(source),{cache:'no-store'});
+    let body=text;
+    if(remote.exists){
+      const original=catalogText(remote.text,source);
+      if(lyricsMatch(original,text)){
+        await markSongPublished(song,text);
+        toast('Эта версия уже в GitHub');return;
+      }
+      if(!lyricsMatch(original,song.originalText)){
+        toast('В GitHub другая версия. Обновите каталог перед отправкой');return;
+      }
+      const raw=normalizeSongText(remote.text);
+      if(raw!==original)body=raw.slice(0,raw.length-original.length)+text;
+    }
+    const saved=await publishSong({artist:song.artist,title:song.title,text:body,source});
+    if(saved.queued){
+      markPending(song.id);
+      toast('Отправлено в очередь. Обновите каталог после публикации');
+    }else{
+      clearPending(song.id);
+      await markSongPublished(song,text);
+      toast(saved.unchanged?'Эта версия уже в GitHub':'Сохранено в GitHub');
+    }
+    updatePublishWait();
+  }catch(error){toast(publishError(error))}
+  finally{publishing=false;updatePublishStatus()}
+}
 async function requestWakeLock(showMessage=true){if(!('wakeLock'in navigator)){if(showMessage){settings.keepAwake=false;persist();updateWakeButton();toast('Устройство не поддерживает запрет выключения экрана')}return}try{wakeLock=await navigator.wakeLock.request('screen');settings.keepAwake=true;persist();updateWakeButton();wakeLock.addEventListener('release',()=>{wakeLock=null})}catch{if(showMessage){settings.keepAwake=false;persist();updateWakeButton();toast('Не удалось включить запрет выключения экрана')}}}
 async function toggleWakeLock(){if(settings.keepAwake){settings.keepAwake=false;persist();await wakeLock?.release();wakeLock=null;updateWakeButton();toast('Экран может выключаться')}else{await requestWakeLock(false);if(settings.keepAwake)toast('Экран не будет гаснуть')}}
 async function fetchText(file){const response=await fetch(encodeURI(file),{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.text()}
