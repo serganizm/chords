@@ -8,7 +8,7 @@ const auth={token:readStoredToken(),email:'',name:'',picture:'',allowed:localSto
 const state={songs:[],view:'artists',artist:null,song:null,transpose:0,scrolling:false,scrollFrame:null,lastTime:0,scrollCarry:0};
 const settings=JSON.parse(localStorage.getItem('chords-settings')||'{}');
 if(settings.keepAwake==null)settings.keepAwake=true;
-const ACCENTS=[{id:'blue',name:'Синий',color:'#455dff'},{id:'indigo',name:'Индиго',color:'#5b53c2'},{id:'teal',name:'Бирюза',color:'#3c8a86'},{id:'green',name:'Зелёный',color:'#4a8a5e'},{id:'olive',name:'Оливковый',color:'#7a864c'},{id:'amber',name:'Янтарный',color:'#b58538'},{id:'terra',name:'Терракота',color:'#bc6a52'},{id:'wine',name:'Бордовый',color:'#a35c6e'},{id:'plum',name:'Сливовый',color:'#7a5c8c'},{id:'slate',name:'Графит',color:'#5c6d7e'}];
+const ACCENTS=[{id:'blue',name:'Синий',color:'#455dff'},{id:'indigo',name:'Индиго',color:'#5b53c2'},{id:'teal',name:'Бирюза',color:'#3c8a86'},{id:'green',name:'Зелёный',color:'#4a8a5e'},{id:'amber',name:'Янтарный',color:'#b58538'},{id:'terra',name:'Терракота',color:'#bc6a52'},{id:'wine',name:'Бордовый',color:'#a35c6e'},{id:'plum',name:'Сливовый',color:'#7a5c8c'},{id:'slate',name:'Графит',color:'#5c6d7e'}];
 let favorites=new Set(JSON.parse(localStorage.getItem('chords-favorites')||'[]'));
 let localEdits=JSON.parse(localStorage.getItem('chords-local-edits')||'{}');
 let pendingPublish=JSON.parse(localStorage.getItem('chords-pending-publish')||'{}');
@@ -275,7 +275,7 @@ function applySettings(){const theme=settings.theme||(matchMedia('(prefers-color
   document.documentElement.style.setProperty('--song-size',(settings.fontSize||18)+'px');$('fontValue').textContent=settings.fontSize||18;$('speedRange').value=settings.speed||1;$('speedValue').textContent=$('speedRange').value;applyAccent(settings.accent||'blue');updateWakeButton()}
 function renderAccentMenu(){$('accentMenu').innerHTML=ACCENTS.map(a=>`<button type="button" class="accent-swatch" role="menuitemradio" data-accent="${a.id}" style="--swatch:${a.color}" title="${a.name}" aria-label="${a.name}"></button>`).join('')}
 function closeAccentMenu(){$('accentMenu').classList.add('hidden');$('accentBtn').classList.remove('on');$('accentBtn').setAttribute('aria-expanded','false')}
-function toggleAccentMenu(){showPanelChoices(false);const hidden=$('accentMenu').classList.toggle('hidden');$('accentBtn').classList.toggle('on',!hidden);$('accentBtn').setAttribute('aria-expanded',String(!hidden))}
+function toggleAccentMenu(){showPanelChoices(false);const hidden=$('accentMenu').classList.toggle('hidden');$('accentBtn').classList.toggle('on',!hidden);$('accentBtn').setAttribute('aria-expanded',String(!hidden));if(!hidden)$('accentMenu').scrollIntoView({block:'nearest'})}
 function closeAppMenu(){
   showPanelChoices(false);
   const menu=$('appMenu');
@@ -325,7 +325,7 @@ $('appMenu').addEventListener('click',event=>{
   if(event.clientX<box.left||event.clientX>=box.right||
      event.clientY<box.top||event.clientY>=box.bottom)closeAppMenu();
 });
-function applyAccent(id){const accent=ACCENTS.find(item=>item.id===id)||ACCENTS[0];settings.accent=accent.id;document.documentElement.style.setProperty('--accent',accent.color);for(const btn of $('accentMenu').children){const on=btn.dataset.accent===accent.id;btn.classList.toggle('selected',on);btn.setAttribute('aria-checked',String(on))}}
+function applyAccent(id){if(id==='olive')id='green';const accent=ACCENTS.find(item=>item.id===id)||ACCENTS[0];settings.accent=accent.id;document.documentElement.style.setProperty('--accent',accent.color);for(const btn of $('accentMenu').children){const on=btn.dataset.accent===accent.id;btn.classList.toggle('selected',on);btn.setAttribute('aria-checked',String(on))}}
 function updateWakeButton(){const active=!!settings.keepAwake;$('wakeBtn').classList.toggle('active',active);$('wakeBtn').title=active?'Разрешить выключение экрана':'Не выключать экран';$('wakeBtn').setAttribute('aria-label',$('wakeBtn').title)}
 function tokenPayload(token){try{const part=String(token||'').split('.')[1];if(!part)return{};const padded=part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=');const json=decodeURIComponent([...atob(padded)].map(c=>'%'+(c.charCodeAt(0).toString(16)).padStart(2,'0')).join(''));return JSON.parse(json)}catch{return{}}}
 function tokenUsable(token){const exp=Number(tokenPayload(token).exp||0);return exp*1000>Date.now()+60000}

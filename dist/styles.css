@@ -117,9 +117,11 @@ html:has(.app-menu[open]) { overflow:hidden }
 }
 .app-menu::backdrop { background:transparent }
 .app-menu .menu-item { height:48px; font-weight:550; gap:14px }
+#appMenu { width:min(240px,calc(100vw - 32px)) }
+#accentBtn.on .menu-chev { transform:rotate(90deg) }
 .accent-menu {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(36px,1fr)); justify-items:center;
-  gap:12px 6px; padding:12px 6px; border-radius:14px; background:var(--surface)
+  display:grid; grid-template-columns:repeat(3,1fr); justify-items:center;
+  gap:14px 6px; padding:16px 6px 12px; margin-top:4px; border-top:1px solid var(--line)
 }
 @media(prefers-reduced-motion:no-preference) {
   .app-menu[open] { animation:menu-in .14s ease-out }
