@@ -1,0 +1,48 @@
+name: Deploy Cloudflare Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chords-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check publication safeguards
+        run: |
+          node --check worker/index.js
+          node scripts/test-publish.mjs
+      - name: Install Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund wrangler@4.177.0
+      - name: Deploy chords-api
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || exit 1
+          "$RUNNER_TEMP/cli/node_modules/.bin/wrangler" deploy --keep-vars
+      - name: Verify anonymous requests are rejected
+        run: |
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' https://chords-api.serganizm.workers.dev/me)
+          echo "GET /me returned $status"
+          test "$status" = 401
